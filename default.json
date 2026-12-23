@@ -287,7 +287,12 @@
       "enabled": false
     },
     {
-      "description": "OpenTelemetry Python packages release together and must stay on one line.",
+      "description": [
+        "OpenTelemetry Python packages release together and must stay on one line. The instrumentation",
+        "packages are only ever pre-releases (0.67b2); without ignoreUnstable false Renovate keeps them on",
+        "the current beta line while the SDK moves on, a pair pip cannot install."
+      ],
+      "ignoreUnstable": false,
       "matchDatasources": [
         "pypi"
       ],
