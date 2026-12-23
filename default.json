@@ -339,9 +339,17 @@
         "or 4 is a deliberate step: release a library to Central with it first, then change the pin."
       ],
       "matchPackageNames": [
-        "org.apache.maven:apache-maven"
+        "org.apache.maven:apache-maven",
+        "maven"
       ],
       "allowedVersions": "/^3\\.9\\./"
+    },
+    {
+      "description": "The -jdk5 builds of Byte Buddy are the same release for old JVMs, not an update.",
+      "matchPackageNames": [
+        "net.bytebuddy:**"
+      ],
+      "allowedVersions": "!/-jdk5$/"
     },
     {
       "description": "Kubernetes CLI toolchain (tool-versions.env and the devcontainer pins that mirror it).",
