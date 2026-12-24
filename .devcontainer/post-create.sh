@@ -61,25 +61,28 @@ uv tool install graphifyy --quiet
 # CLI tool versions come from the workspace's single tool-versions.env — the same file CI
 # installs from (.github/actions/setup-k8s-tools) and `just doctor` checks against. Helm and
 # Terraform are installed by devcontainer features; devcontainer.json pins them to the same
-# values (`just check-pins` verifies that).
+# values (`just check-pins` verifies that), so those two move with a container rebuild. Everything
+# installed below also upgrades when this script is run again.
 # shellcheck source=../tool-versions.env
 source "$(dirname "$0")/../tool-versions.env"
+# shellcheck source=../scripts/lib/tool-install.sh
+source "$(dirname "$0")/../scripts/lib/tool-install.sh"
 ARCH="$(dpkg --print-architecture)"
 
 # Install k3d
-if ! command -v k3d &> /dev/null; then
+if ! at_version k3d "v${K3D_VERSION}" --version; then
     echo "Installing k3d v${K3D_VERSION}..."
     curl -fsSL "https://raw.githubusercontent.com/k3d-io/k3d/v${K3D_VERSION}/install.sh" | TAG="v${K3D_VERSION}" bash
 fi
 
 # Install just
-if ! command -v just &> /dev/null; then
+if ! at_version just "${JUST_VERSION}" --version; then
     echo "Installing just ${JUST_VERSION}..."
-    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | sudo bash -s -- --tag "${JUST_VERSION}" --to /usr/local/bin
+    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | sudo bash -s -- --tag "${JUST_VERSION}" --to /usr/local/bin --force
 fi
 
 # Install helmfile
-if ! command -v helmfile &> /dev/null; then
+if ! at_version helmfile "${HELMFILE_VERSION}" --version; then
     echo "Installing helmfile ${HELMFILE_VERSION}..."
     curl -fsSL "https://github.com/helmfile/helmfile/releases/download/v${HELMFILE_VERSION}/helmfile_${HELMFILE_VERSION}_linux_${ARCH}.tar.gz" | tar -xz -C /tmp helmfile
     sudo mv /tmp/helmfile /usr/local/bin/helmfile
@@ -88,7 +91,7 @@ fi
 
 # Install helm-docs (chart README generator). The docs recipe prefers this pinned binary because
 # its Docker-image fallback cannot bind-mount a path inside the dev container.
-if ! command -v helm-docs &> /dev/null || [ "$(helm-docs --version | awk '{print $NF}')" != "${HELM_DOCS_VERSION}" ]; then
+if ! at_version helm-docs "${HELM_DOCS_VERSION}" --version; then
     echo "Installing helm-docs ${HELM_DOCS_VERSION}..."
     case "$ARCH" in amd64) DOCS_ARCH=x86_64 ;; *) DOCS_ARCH="$ARCH" ;; esac
     curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/v${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION}_Linux_${DOCS_ARCH}.tar.gz" | tar -xz -C /tmp helm-docs
@@ -97,9 +100,8 @@ if ! command -v helm-docs &> /dev/null || [ "$(helm-docs --version | awk '{print
 fi
 
 # Install required Helm plugins
-echo "Installing Helm plugins..."
-helm plugin install --version "v${HELM_DIFF_VERSION}" --verify=false https://github.com/databus23/helm-diff 2>/dev/null || true
-helm plugin install --version "${HELM_SCHEMA_VERSION}" --verify=false https://github.com/dadav/helm-schema 2>/dev/null || true
+helm_plugin diff "${HELM_DIFF_VERSION}" https://github.com/databus23/helm-diff "v${HELM_DIFF_VERSION}"
+helm_plugin schema "${HELM_SCHEMA_VERSION}" https://github.com/dadav/helm-schema "${HELM_SCHEMA_VERSION}"
 
 # Install Checkov (Terraform posture/security scanner). pipx keeps it in its own venv,
 # isolated from the container's system/dev Python environments, same reasoning as graphify's uv
@@ -111,7 +113,7 @@ if ! command -v checkov &> /dev/null; then
 fi
 
 # Install k9s
-if ! command -v k9s &> /dev/null; then
+if ! at_version k9s "v${K9S_VERSION}" version -s; then
     echo "Installing k9s ${K9S_VERSION}..."
     curl -fsSL "https://github.com/derailed/k9s/releases/download/v${K9S_VERSION}/k9s_Linux_${ARCH}.tar.gz" | tar -xz -C /tmp k9s
     sudo mv /tmp/k9s /usr/local/bin/k9s
