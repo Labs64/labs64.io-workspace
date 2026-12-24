@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/base:jammy
+FROM mcr.microsoft.com/devcontainers/base:noble
 
 # Pre-create persistent tool directories with the correct owner. Docker's
 # initial volume copy-up then preserves ownership, while the named volumes keep
