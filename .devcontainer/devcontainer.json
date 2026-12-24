@@ -51,7 +51,10 @@
   ],
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
-    "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
+    "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}",
+    // Docker is the host's (docker-outside-of-docker), so the ports a test's containers publish are not on localhost
+    // here. Testcontainers and the tests that start containers themselves read this.
+    "TESTCONTAINERS_HOST_OVERRIDE": "host.docker.internal"
   },
   "customizations": {
     "vscode": {
@@ -83,6 +86,8 @@
     "--cap-add=NET_ADMIN",
     "--cap-add=NET_RAW",
     "--name=labs64io-devcontainer",
+    // Docker Desktop defines this name itself, a Linux Docker host does not
+    "--add-host=host.docker.internal:host-gateway",
     "--add-host=gateway.localhost:host-gateway",
     "--add-host=mock-oidc.localhost:host-gateway",
     "--add-host=keycloak.localhost:host-gateway",
