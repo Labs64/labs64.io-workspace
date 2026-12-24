@@ -34,7 +34,9 @@ def distribution(tmp_path: Path, version: str = "9.9.9", reports: str | None = N
     return base
 
 
-def install(tmp_path: Path, base: Path, pins: str = "MAVEN_VERSION=9.9.9\n") -> subprocess.CompletedProcess:
+def install(
+    tmp_path: Path, base: Path, pins: str = "MAVEN_VERSION=9.9.9\n", fallback: Path | None = None
+) -> subprocess.CompletedProcess:
     env_file = tmp_path / "tool-versions.env"
     env_file.write_text(pins)
     runner_temp = tmp_path / "runner"
@@ -47,6 +49,8 @@ def install(tmp_path: Path, base: Path, pins: str = "MAVEN_VERSION=9.9.9\n") -> 
         "GITHUB_PATH": str(tmp_path / "github_path"),
         "GITHUB_ENV": str(tmp_path / "github_env"),
         "MAVEN_DIST_BASE": base.as_uri(),
+        # Never the real Apache archive: without a fake one, the fallback is unreachable too.
+        "MAVEN_DIST_FALLBACK_BASE": (fallback or tmp_path / "no-archive").as_uri(),
     }
     return subprocess.run(["bash", str(INSTALL), str(env_file)], env=env, capture_output=True, text=True)
 
@@ -86,3 +90,14 @@ def test_an_unreachable_distribution_fails_instead_of_falling_back_to_the_runner
     assert proc.returncode != 0
     assert "download" in (proc.stdout + proc.stderr).lower()
     assert (tmp_path / "github_path").read_text() == ""
+
+
+def test_a_refused_download_is_retried_from_the_apache_archive(tmp_path):
+    # The archive lays the files out as <base>/maven-<major>/<version>/binaries/.
+    central = distribution(tmp_path)
+    archive = tmp_path / "archive"
+    (archive / "maven-9" / "9.9.9").mkdir(parents=True)
+    (central / "9.9.9").rename(archive / "maven-9" / "9.9.9" / "binaries")
+    proc = install(tmp_path, central, fallback=archive)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "Installed Apache Maven 9.9.9" in proc.stdout

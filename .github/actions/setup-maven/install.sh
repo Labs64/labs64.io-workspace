@@ -8,11 +8,13 @@
 #
 #   install.sh <path to tool-versions.env>
 #
-# MAVEN_DIST_BASE overrides where the distribution is fetched from (tests point it at a fake).
+# MAVEN_DIST_BASE and MAVEN_DIST_FALLBACK_BASE override where the distribution is fetched from
+# (tests point them at fakes).
 set -euo pipefail
 
 pins="${1:?usage: install.sh <path to tool-versions.env>}"
 base="${MAVEN_DIST_BASE:-https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven}"
+fallback="${MAVEN_DIST_FALLBACK_BASE:-https://archive.apache.org/dist/maven}"
 
 version="$(sed -n 's/^MAVEN_VERSION=//p' "$pins" | head -n 1 | tr -d '"'"'"'[:space:]')"
 if [[ -z "$version" ]]; then
@@ -26,10 +28,20 @@ download="$work/maven-download"
 rm -rf "$download"
 mkdir -p "$download"
 
-# Never fall back to the runner's Maven: a missing download must fail the job.
-if ! curl -fsSL --retry 3 -o "$download/$archive" "$base/$version/$archive" \
-  || ! curl -fsSL --retry 3 -o "$download/$archive.sha512" "$base/$version/$archive.sha512"; then
-  echo "::error::could not download Maven ${version} from ${base}" >&2
+# Maven Central rate-limits shared runner addresses (HTTP 429), so Apache's own archive is the
+# second source. Archive and checksum always come from the same one. Never fall back to the
+# runner's Maven: if neither source delivers, the job must fail.
+downloaded=""
+for source in "$base/$version" "$fallback/maven-${version%%.*}/$version/binaries"; do
+  if curl -fsSL --retry 3 -o "$download/$archive" "$source/$archive" \
+    && curl -fsSL --retry 3 -o "$download/$archive.sha512" "$source/$archive.sha512"; then
+    downloaded="$source"
+    break
+  fi
+  echo "::warning::could not download Maven ${version} from ${source}"
+done
+if [[ -z "$downloaded" ]]; then
+  echo "::error::could not download Maven ${version} from ${base} or ${fallback}" >&2
   exit 1
 fi
 
