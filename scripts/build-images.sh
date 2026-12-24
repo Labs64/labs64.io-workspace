@@ -45,12 +45,18 @@ ROOT=${ROOT:-".."}
 
 # shellcheck source=lib/internal-deps.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/internal-deps.sh"
+# shellcheck source=lib/registry-preflight.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/registry-preflight.sh"
 
 BUILD_ACTION="--push"
 if [[ "$TARGET" != "commons" ]] && ! curl -s --connect-timeout 2 "http://${REGISTRY}/v2/" > /dev/null; then
     echo "INFO: Local registry at ${REGISTRY} is not reachable."
     echo "Images will be loaded into the local Docker daemon instead of being pushed."
     BUILD_ACTION="--load"
+fi
+if [[ "$TARGET" != "commons" && "$BUILD_ACTION" == "--push" ]]; then
+    # the name the images are tagged with below, not the one this container reaches the registry by
+    require_http_registry localhost:5005
 fi
 
 build_image() {
