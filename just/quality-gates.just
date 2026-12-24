@@ -41,12 +41,16 @@ lint-workflows:
     "$tmp/actionlint" -color
 
 # The shared Renovate preset every repository extends, and this repository's renovate.json, through Renovate's own
-# validator. Renovate 44 runs on Node 24 (its supported range lags the newest release).
+# validator, at the major RENOVATE_VERSION in tool-versions.env names.
 #
 # Validate the Renovate preset with Renovate's config validator
 [group('quality gates')]
 check-renovate-preset:
-    npx --yes --package renovate@44 -- renovate-config-validator default.json renovate.json
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # shellcheck source=tool-versions.env
+    source tool-versions.env
+    npx --yes --package "renovate@${RENOVATE_VERSION}" -- renovate-config-validator default.json renovate.json
 
 # Verify the cross-repo release wiring: every released image reaches its chart
 [group('quality gates')]
