@@ -267,9 +267,9 @@
     },
     {
       "description": [
-        "The overrides exist to pull security patches ahead of Spring Boot; they must stay on",
-        "the minor line Boot itself ships (Jackson 3.1.x with 2.21.x, Tomcat 11.0.x, Netty 4.2.x).",
-        "A new minor arrives with the Boot upgrade, never on its own."
+        "The overrides exist to pull patches ahead of Spring Boot, so Renovate keeps them on their",
+        "minor line. A new minor arrives with the Boot upgrade, or by a deliberate change in",
+        "labs64io-parent, which says what has to be verified then."
       ],
       "matchDatasources": [
         "maven"
