@@ -65,3 +65,24 @@ list-prs:
         echo "=== $(basename "$dir") ==="
         (cd "$dir" && list_prs)
     done < <(bash scripts/github-clones.sh "{{ROOT}}")
+
+# Read-only: it changes no file in any repository (Renovate opens the updates). It does install the internal
+# artifacts into ~/.m2 first, as `check-deps` does, so that Maven can resolve the parent poms. Internal io.labs64
+# releases that are only in Labs64 Nexus are not seen. Needs Maven, pip and network access.
+#
+# List the newer Java and Python versions available in each repository
+[group('repositories')]
+list-updates:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export VERBOSE=0
+    ROOT="{{ROOT}}"
+    source scripts/lib/progress.sh
+    source scripts/lib/internal-deps.sh
+    if [ -d "{{ROOT}}/labs64.io-commons" ]; then
+        install_commons_dev
+    else
+        echo "skip: labs64.io-commons (not cloned, run 'just clone')"
+    fi
+    ensure_pinned_releases
+    python3 scripts/list-updates.py --root "{{ROOT}}" {{REPOS}}
